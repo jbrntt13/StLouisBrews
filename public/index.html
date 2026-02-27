@@ -1,0 +1,1193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>St. Louis Brews</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Anybody:ital,wght@0,300;0,500;0,700;1,300;1,700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+:root {
+  --ink: #0e0b08;
+  --paper: #f2ede4;
+  --aged: #e4d9c5;
+  --rust: #c94f1e;
+  --amber: #e8a020;
+  --sage: #5a7a52;
+  --slate: #3a5068;
+  --muted: #8a7a68;
+  --border: #d0c4b0;
+  --white: #faf8f4;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body { font-family: 'Anybody', sans-serif; background: var(--paper); color: var(--ink); min-height: 100vh; overflow-x: hidden; }
+
+/* GRAIN */
+body::after {
+  content: '';
+  position: fixed; inset: 0; pointer-events: none; z-index: 9999;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23g)' opacity='0.045'/%3E%3C/svg%3E");
+  opacity: .5;
+}
+
+
+/* ── SPLASH ──────────────────────────────────── */
+.splash {
+  background: var(--ink);
+  min-height: 100vh;
+  display: flex; align-items: center; justify-content: center;
+  position: relative; overflow: hidden;
+  padding: 40px;
+}
+.splash::before {
+  content: 'STL';
+  position: absolute; right: -40px; bottom: -60px;
+  font-family: 'Bebas Neue', sans-serif; font-size: 420px;
+  color: rgba(255,255,255,0.025); line-height: 1;
+  pointer-events: none; letter-spacing: -8px;
+}
+.splash-inner {
+  max-width: 640px; width: 100%; z-index: 1;
+  animation: fadeUp .5s ease both;
+}
+@keyframes fadeUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:none} }
+.splash-hed {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(72px, 12vw, 140px);
+  line-height: .88; letter-spacing: 3px; color: var(--paper);
+  margin-bottom: 8px;
+}
+.splash-hed .r { color: var(--rust); }
+.splash-sub {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px; letter-spacing: 4px; color: var(--amber);
+  margin-bottom: 40px;
+}
+.splash-card {
+  background: rgba(255,255,255,0.05);
+  border: 1px solid rgba(255,255,255,0.12);
+  border-radius: 4px;
+  padding: 28px 32px;
+  margin-bottom: 20px;
+}
+.splash-card h3 {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 20px; letter-spacing: 1px; color: var(--paper);
+  margin-bottom: 6px;
+}
+.splash-card p {
+  font-size: 13px; color: rgba(255,255,255,0.45); line-height: 1.7;
+  font-weight: 300; margin-bottom: 16px;
+}
+.key-row { display: flex; gap: 10px; }
+.key-input {
+  flex: 1;
+  background: rgba(255,255,255,0.07);
+  border: 1px solid rgba(255,255,255,0.2);
+  color: var(--paper);
+  padding: 12px 16px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px; border-radius: 3px; outline: none;
+  transition: border-color .2s;
+}
+.key-input::placeholder { color: rgba(255,255,255,0.25); }
+.key-input:focus { border-color: var(--amber); }
+.key-input.error { border-color: var(--rust); animation: shake .3s ease; }
+@keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-6px)} 75%{transform:translateX(6px)} }
+.btn-go {
+  background: var(--rust); color: #fff; border: none;
+  padding: 12px 24px;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 18px; letter-spacing: 1px;
+  border-radius: 3px; cursor: pointer;
+  transition: background .15s; white-space: nowrap;
+  min-width: 100px; display: flex; align-items: center; justify-content: center; gap: 8px;
+}
+.btn-go:hover { background: #a83e15; }
+.btn-go:disabled { background: #555; cursor: not-allowed; }
+.splash-or {
+  text-align: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px; color: rgba(255,255,255,0.2);
+  margin: 16px 0; letter-spacing: 2px;
+}
+.btn-demo-splash {
+  width: 100%;
+  background: transparent;
+  border: 1px solid rgba(255,255,255,0.15);
+  color: rgba(255,255,255,0.5);
+  padding: 11px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px; letter-spacing: 1px;
+  border-radius: 3px; cursor: pointer; transition: all .15s;
+}
+.btn-demo-splash:hover { border-color: rgba(255,255,255,0.3); color: rgba(255,255,255,0.8); }
+.splash-tip {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px; color: rgba(255,255,255,0.25);
+  line-height: 1.8; margin-top: 16px;
+}
+.splash-tip a { color: var(--amber); text-decoration: none; }
+.splash-tip a:hover { text-decoration: underline; }
+.loading-overlay {
+  position: fixed; inset: 0; background: var(--ink);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  z-index: 9000; gap: 20px;
+  transition: opacity .4s;
+}
+.loading-overlay.fade { opacity: 0; pointer-events: none; }
+.loading-hed {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 36px; letter-spacing: 2px; color: var(--paper);
+}
+.loading-bar-wrap {
+  width: 280px; height: 3px;
+  background: rgba(255,255,255,0.1);
+  border-radius: 2px; overflow: hidden;
+}
+.loading-bar {
+  height: 100%; background: var(--rust);
+  border-radius: 2px; width: 0%;
+  transition: width .3s ease;
+}
+.loading-msg {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px; color: rgba(255,255,255,0.35); letter-spacing: 1px;
+}
+.api-badge {
+  position: fixed; bottom: 16px; right: 16px;
+  background: rgba(14,11,8,0.85);
+  border: 1px solid var(--border);
+  padding: 6px 12px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px; color: var(--muted);
+  border-radius: 3px; z-index: 100;
+  backdrop-filter: blur(8px);
+}
+.api-badge span { color: var(--sage); }
+
+/* ── HERO (compact, shown after load) ───────── */
+.hero {
+  background: var(--ink);
+  padding: 28px 40px;
+  position: relative;
+  overflow: hidden;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+  display: none;
+}
+.hero.visible { display: block; }
+.hero::before {
+  content: 'STL';
+  position: absolute;
+  right: -20px; top: -40px;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 320px;
+  color: rgba(255,255,255,0.025);
+  line-height: 1;
+  pointer-events: none;
+  letter-spacing: -8px;
+}
+.hero-grid { display: flex; align-items: center; gap: 32px; flex-wrap: wrap; }
+.hero-hed {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 52px;
+  line-height: .9;
+  letter-spacing: 3px;
+  color: var(--paper);
+  white-space: nowrap;
+}
+.hero-hed .line2 { color: var(--rust); }
+.hero-right { flex: 1; max-width: 500px; }
+.hero-right p { font-size: 13px; color: rgba(255,255,255,0.45); line-height: 1.7; font-weight: 300; margin-bottom: 12px; }
+.category-legend { display: flex; gap: 16px; flex-wrap: wrap; }
+.leg-item {
+  display: flex; align-items: center; gap: 6px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px; color: rgba(255,255,255,0.45);
+}
+.leg-dot { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
+
+/* ── FILTER STRIP ────────────────────────────── */
+.filter-strip {
+  background: var(--aged);
+  border-bottom: 1px solid var(--border);
+  padding: 12px 40px;
+  display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+}
+.fchip {
+  background: var(--white);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  padding: 5px 14px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px; letter-spacing: .5px;
+  border-radius: 2px;
+  cursor: pointer; transition: all .15s;
+  white-space: nowrap;
+}
+.fchip:hover { border-color: var(--ink); color: var(--ink); }
+.fchip.active { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.fchip.cat-breakfast.active  { background: var(--amber); border-color: var(--amber); color: var(--ink); }
+.fchip.cat-dessert.active    { background: #d44a6e; border-color: #d44a6e; color: #fff; }
+.fchip.cat-latenight.active  { background: var(--slate); border-color: var(--slate); color: #fff; }
+.fchip.cat-shops.active      { background: var(--sage); border-color: var(--sage); color: #fff; }
+.fsep { width: 1px; height: 18px; background: var(--border); }
+
+/* ── MAIN LAYOUT ─────────────────────────────── */
+.layout {
+  display: grid;
+  grid-template-columns: 400px 1fr;
+  min-height: calc(100vh - 300px);
+  transition: grid-template-columns .25s ease;
+}
+.layout.panel-collapsed { grid-template-columns: 36px 1fr; }
+
+/* ── SHOP LIST ───────────────────────────────── */
+.shop-panel {
+  border-right: 1px solid var(--border);
+  background: var(--white);
+  display: flex; flex-direction: column;
+  max-height: 100vh;
+  position: sticky; top: 0;
+  overflow: hidden;
+  transition: width .25s ease;
+  width: 400px;
+}
+.shop-panel.collapsed { width: 36px; min-width: 36px; }
+.shop-panel.collapsed .panel-head { padding: 14px 6px; justify-content: center; }
+.shop-panel.collapsed .panel-head-inner { display: none; }
+.shop-panel.collapsed .shop-scroll { display: none; }
+.panel-head {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; gap: 10px;
+  background: var(--aged);
+  flex-shrink: 0;
+}
+.panel-head-inner { display: flex; align-items: center; gap: 10px; flex: 1; }
+.panel-head h3 { font-family: 'Bebas Neue', sans-serif; font-size: 20px; letter-spacing: 1px; }
+.count-pill {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px; color: var(--muted);
+  background: var(--paper); border: 1px solid var(--border);
+  padding: 3px 10px; border-radius: 2px;
+}
+.panel-toggle {
+  background: none; border: 1px solid var(--border);
+  color: var(--muted); border-radius: 2px;
+  width: 24px; height: 24px; flex-shrink: 0;
+  cursor: pointer; font-size: 15px; line-height: 1;
+  display: flex; align-items: center; justify-content: center;
+  transition: all .15s; margin-left: auto;
+}
+.panel-toggle:hover { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.shop-panel.collapsed .panel-toggle { margin-left: 0; }
+.shop-scroll { overflow-y: auto; flex: 1; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+
+.shop-item {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer; transition: background .12s;
+  position: relative;
+}
+.shop-item:hover { background: var(--paper); }
+.shop-item.active { background: #fff8f0; border-left: 3px solid var(--rust); padding-left: 17px; }
+.si-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 6px; }
+.si-name { font-family: 'Bebas Neue', sans-serif; font-size: 18px; letter-spacing: .5px; line-height: 1.1; }
+.si-rating {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px; font-weight: 600;
+  color: var(--rust); white-space: nowrap; margin-left: 8px;
+}
+.si-address { font-size: 11px; color: var(--muted); margin-bottom: 8px; line-height: 1.4; font-weight: 300; }
+
+/* SCORECARD BARS */
+.scorecard { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 12px; }
+.sc-row { display: flex; align-items: center; gap: 6px; }
+.sc-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px; letter-spacing: .5px;
+  color: var(--muted); width: 68px; flex-shrink: 0;
+}
+.sc-track { flex: 1; height: 4px; background: var(--aged); border-radius: 2px; overflow: hidden; }
+.sc-fill { height: 100%; border-radius: 2px; transition: width .4s ease; }
+.sc-fill.breakfast { background: var(--amber); }
+.sc-fill.dessert    { background: #d44a6e; }
+.sc-fill.latenight  { background: var(--slate); }
+.sc-fill.shops      { background: var(--sage); }
+.sc-num {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px; color: var(--muted); width: 16px; text-align: right;
+}
+
+/* ── MAP SECTION ─────────────────────────────── */
+.map-section { background: var(--paper); }
+.map-wrap { position: relative; height: 520px; overflow: hidden; }
+#leaflet-map { width: 100%; height: 100%; }
+
+/* Leaflet overrides to match site font */
+.leaflet-container { font-family: 'Anybody', sans-serif; }
+.leaflet-control-attribution { font-size: 9px; opacity: 0.6; }
+.nearby-tooltip {
+  background: var(--ink) !important;
+  border: none !important;
+  border-radius: 3px !important;
+  color: var(--paper) !important;
+  padding: 6px 10px !important;
+  box-shadow: 0 3px 12px rgba(0,0,0,0.35) !important;
+}
+.nearby-tooltip::before { border-top-color: var(--ink) !important; }
+
+/* ── PIN FLAGS (used as Leaflet DivIcon html) ── */
+.lpin { overflow: visible !important; }
+.pin-outer {
+  transform: translate(-50%, -100%);
+  position: relative;
+  display: inline-block;
+}
+.pin-outer:hover { transform: translate(-50%, -100%) scale(1.12); }
+.pin-flag {
+  background: var(--ink);
+  color: var(--paper);
+  padding: 5px 10px;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 13px; letter-spacing: 1px;
+  border-radius: 3px;
+  white-space: nowrap;
+  box-shadow: 0 3px 12px rgba(0,0,0,0.35);
+  position: relative;
+  border-top: 3px solid var(--rust);
+  cursor: pointer;
+  display: block;
+  transition: background .15s;
+}
+.pin-flag::after {
+  content: '';
+  position: absolute; top: 100%; left: 50%;
+  transform: translateX(-50%);
+  border: 5px solid transparent;
+  border-top-color: var(--ink);
+}
+.pin-flag.active { background: var(--rust); border-top-color: var(--amber); }
+.pin-flag.active::after { border-top-color: var(--rust); }
+
+/* pin tooltip */
+.pin-tip {
+  position: absolute; bottom: calc(100% + 8px); left: 50%;
+  transform: translateX(-50%);
+  background: var(--ink); color: var(--paper);
+  padding: 10px 14px; border-radius: 3px;
+  font-size: 12px; white-space: nowrap;
+  opacity: 0; pointer-events: none;
+  transition: opacity .15s; z-index: 30;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+  min-width: 180px;
+}
+.pin-tip::after {
+  content: ''; position: absolute; top: 100%; left: 50%;
+  transform: translateX(-50%);
+  border: 5px solid transparent;
+  border-top-color: var(--ink);
+}
+.pin-outer:hover .pin-tip { opacity: 1; }
+.pt-name { font-family: 'Bebas Neue', sans-serif; font-size: 15px; letter-spacing: 1px; margin-bottom: 5px; }
+.pt-scores { display: flex; gap: 8px; flex-wrap: wrap; }
+.pt-score { font-family: 'JetBrains Mono', monospace; font-size: 10px; padding: 2px 6px; border-radius: 2px; }
+.pt-score.breakfast { background: rgba(232,160,32,.25); color: var(--amber); }
+.pt-score.dessert   { background: rgba(212,74,110,.2); color: #e06888; }
+.pt-score.latenight { background: rgba(58,80,104,.3); color: #88aac8; }
+.pt-score.shops     { background: rgba(90,122,82,.25); color: #8ab882; }
+
+/* home dot marker */
+.home-dot {
+  width: 16px; height: 16px;
+  background: var(--amber);
+  border-radius: 50%;
+  border: 3px solid var(--ink);
+  box-shadow: 0 0 0 4px rgba(232,160,32,0.3);
+  animation: homepulse 2s ease-in-out infinite;
+}
+@keyframes homepulse {
+  0%,100% { box-shadow: 0 0 0 4px rgba(232,160,32,0.3); }
+  50%      { box-shadow: 0 0 0 10px rgba(232,160,32,0.0); }
+}
+
+/* ── STATS BAR ───────────────────────────────── */
+.stats-bar {
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  border-top: 1px solid var(--border);
+  background: var(--white);
+}
+.stat-box { padding: 16px 20px; border-right: 1px solid var(--border); text-align: center; }
+.stat-box:last-child { border-right: none; }
+.stat-num { font-family: 'Bebas Neue', sans-serif; font-size: 32px; line-height: 1; color: var(--rust); }
+.stat-lbl { font-family: 'JetBrains Mono', monospace; font-size: 9px; letter-spacing: 2px; color: var(--muted); margin-top: 2px; }
+
+/* ── DETAIL PANEL ────────────────────────────── */
+.detail-wrap {
+  padding: 24px 28px;
+  background: var(--aged);
+  border-top: 1px solid var(--border);
+  min-height: 160px;
+  animation: slideUp .25s ease;
+}
+@keyframes slideUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.detail-empty {
+  padding: 40px 28px;
+  text-align: center;
+  color: var(--muted);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  background: var(--aged);
+  border-top: 1px solid var(--border);
+  line-height: 2;
+}
+.detail-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 16px; }
+.detail-name { font-family: 'Bebas Neue', sans-serif; font-size: 28px; letter-spacing: 1px; line-height: 1; }
+.detail-rating { font-family: 'Bebas Neue', sans-serif; font-size: 28px; color: var(--rust); }
+.detail-address { font-size: 12px; color: var(--muted); margin-bottom: 16px; font-weight: 300; }
+.detail-desc { font-size: 13px; line-height: 1.8; color: var(--ink); margin-bottom: 20px; font-weight: 300; max-width: 640px; }
+
+/* BIG SCORECARD */
+.big-scorecard { display: grid; grid-template-columns: repeat(4,1fr); gap: 12px; }
+.bsc-cell {
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 14px 16px;
+  position: relative;
+  overflow: hidden;
+}
+.bsc-cell::before {
+  content: '';
+  position: absolute; left: 0; top: 0; bottom: 0;
+  width: 3px;
+}
+.bsc-cell.breakfast::before { background: var(--amber); }
+.bsc-cell.dessert::before   { background: #d44a6e; }
+.bsc-cell.latenight::before { background: var(--slate); }
+.bsc-cell.shops::before     { background: var(--sage); }
+.bsc-cat {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px; letter-spacing: 2px; color: var(--muted); margin-bottom: 6px;
+}
+.bsc-score {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 40px; line-height: 1;
+  margin-bottom: 6px;
+}
+.bsc-cell.breakfast .bsc-score { color: var(--amber); }
+.bsc-cell.dessert   .bsc-score { color: #d44a6e; }
+.bsc-cell.latenight .bsc-score { color: var(--slate); }
+.bsc-cell.shops     .bsc-score { color: var(--sage); }
+.bsc-dots { display: flex; gap: 3px; }
+.bsc-dot { width: 8px; height: 8px; border-radius: 1px; }
+.bsc-dot.filled.breakfast { background: var(--amber); }
+.bsc-dot.filled.dessert   { background: #d44a6e; }
+.bsc-dot.filled.latenight { background: var(--slate); }
+.bsc-dot.filled.shops     { background: var(--sage); }
+.bsc-dot:not(.filled) { background: var(--border); }
+.bsc-nearby { margin-top: 8px; }
+.bsc-nearby-label { font-family: 'JetBrains Mono', monospace; font-size: 9px; letter-spacing: 2px; color: var(--muted); margin-bottom: 5px; }
+.nearby-spot { display: flex; align-items: center; gap: 7px; padding: 3px 0; font-size: 11px; color: var(--ink); font-weight: 300; }
+.nearby-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+.nearby-dot.breakfast { background: var(--amber); }
+.nearby-dot.dessert   { background: #d44a6e; }
+.nearby-dot.latenight { background: var(--slate); }
+.nearby-dot.shops     { background: var(--sage); }
+.nearby-spot-name { flex: 1; }
+.nearby-spot-rating { font-family: 'JetBrains Mono', monospace; font-size: 9px; color: var(--muted); white-space: nowrap; }
+.nearby-empty { font-size: 11px; color: var(--muted); font-style: italic; margin-top: 4px; }
+
+/* ── PHOTO GRID ──────────────────────────────── */
+.photo-grid {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 16px;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.photo-grid-1 { grid-template-columns: 1fr; }
+.photo-grid-2 { grid-template-columns: 1fr 1fr; }
+.photo-grid-3 { grid-template-columns: 1fr 1fr 1fr; }
+.photo-grid-4 { grid-template-columns: 1fr 1fr 1fr 1fr; }
+.photo-cell { aspect-ratio: 1 / 1; overflow: hidden; background: var(--aged); }
+.photo-cell img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .3s; }
+.photo-cell img:hover { transform: scale(1.04); }
+
+.detail-links { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+.dlink {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px; padding: 7px 14px;
+  border-radius: 2px; cursor: pointer;
+  border: 1px solid var(--border);
+  background: var(--white); color: var(--ink);
+  text-decoration: none; transition: all .15s;
+}
+.dlink:hover { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.dlink.primary { background: var(--rust); border-color: var(--rust); color: #fff; }
+.dlink.primary:hover { background: #a83e15; }
+
+/* ── GRID VIEW ───────────────────────────────── */
+.grid-view { display: none; padding: 28px; }
+.grid-view.active { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
+.grid-card {
+  background: var(--white); border: 1px solid var(--border);
+  border-radius: 4px; overflow: hidden; cursor: pointer;
+  transition: transform .15s, box-shadow .15s;
+}
+.grid-card:hover { transform: translateY(-3px); box-shadow: 0 8px 24px rgba(0,0,0,0.12); }
+.gc-top { background: var(--ink); padding: 20px; }
+.gc-name { font-family: 'Bebas Neue', sans-serif; font-size: 22px; letter-spacing: 1px; color: var(--paper); margin-bottom: 2px; }
+.gc-rating-row { display: flex; align-items: center; gap: 8px; }
+.gc-rating { font-family: 'JetBrains Mono', monospace; font-size: 14px; font-weight: 600; color: var(--rust); }
+.gc-addr { font-size: 11px; color: rgba(255,255,255,0.4); font-weight: 300; }
+.gc-body { padding: 16px 20px; }
+.gc-desc { font-size: 12px; color: var(--muted); line-height: 1.7; margin-bottom: 14px; font-weight: 300; }
+.gc-scores { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; }
+.gcs-row { display: flex; align-items: center; gap: 6px; }
+.gcs-label { font-family: 'JetBrains Mono', monospace; font-size: 9px; color: var(--muted); width: 72px; flex-shrink: 0; letter-spacing: .5px; }
+.gcs-track { flex: 1; height: 5px; background: var(--aged); border-radius: 2px; overflow: hidden; }
+.gcs-fill { height: 100%; border-radius: 2px; }
+.gcs-fill.breakfast { background: var(--amber); }
+.gcs-fill.dessert    { background: #d44a6e; }
+.gcs-fill.latenight  { background: var(--slate); }
+.gcs-fill.shops      { background: var(--sage); }
+.gcs-num { font-family: 'JetBrains Mono', monospace; font-size: 9px; color: var(--muted); width: 14px; text-align: right; }
+
+@media(max-width:900px){
+  .layout{grid-template-columns:1fr}
+  .shop-panel{max-height:360px;position:static}
+  .hero-grid{grid-template-columns:1fr}
+  .big-scorecard{grid-template-columns:1fr 1fr}
+  .stats-bar{grid-template-columns:repeat(2,1fr)}
+  .filter-strip{padding:10px 16px}
+}
+</style>
+</head>
+<body>
+
+
+<!-- LOADING OVERLAY -->
+<div class="loading-overlay" id="loadingOverlay" style="display:none;">
+  <div class="loading-hed">Brewing results<span id="loadDots">...</span></div>
+  <div class="loading-bar-wrap"><div class="loading-bar" id="loadBar"></div></div>
+  <div class="loading-msg" id="loadMsg">Searching for coffee shops near Clayton...</div>
+</div>
+
+<!-- SPLASH -->
+<div class="splash" id="splash">
+  <div class="splash-inner">
+    <div class="splash-hed">St. Louis<br><span class="r">Brews</span></div>
+    <div class="splash-sub">COFFEE GUIDE · CLAYTON, MO</div>
+
+    <div class="splash-card">
+      <h3>Clayton Coffee Guide</h3>
+      <p>Live data from Google Places — real ratings, real hours, real neighborhood scores — for coffee shops near Clayton, MO.</p>
+      <button class="btn-go" id="goBtn" onclick="goLive()" style="width:100%;font-size:22px;padding:16px;">BREW ☕</button>
+    </div>
+
+    <div class="splash-or">— or —</div>
+    <button class="btn-demo-splash" onclick="goDemo()">Skip · Load curated demo data instead</button>
+  </div>
+</div>
+
+<!-- HERO (compact, shown after data loads) -->
+<div class="hero" id="hero">
+  <div class="hero-grid">
+    <div class="hero-hed">St. Louis <span class="line2">Brews</span></div>
+    <div class="hero-right">
+      <p>Independent coffee shops in and around Clayton, MO — ranked by coffee quality and scored across four categories to help you plan your whole day around a great cup.</p>
+      <div class="category-legend">
+        <div class="leg-item"><div class="leg-dot" style="background:var(--amber)"></div> BREAKFAST</div>
+        <div class="leg-item"><div class="leg-dot" style="background:#d44a6e"></div> DESSERTS</div>
+        <div class="leg-item"><div class="leg-dot" style="background:var(--slate)"></div> LATE NIGHT</div>
+        <div class="leg-item"><div class="leg-dot" style="background:var(--sage)"></div> LOCAL SHOPS</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- FILTERS -->
+<div class="filter-strip" id="filterStrip" style="display:none;">
+  <span style="font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:2px;color:var(--muted);">FILTER</span>
+  <button class="fchip active" data-f="all" onclick="doFilter('all',this)">ALL</button>
+  <div class="fsep"></div>
+  <button class="fchip cat-breakfast" data-f="breakfast" onclick="doFilter('breakfast',this)">☀ BREAKFAST</button>
+  <button class="fchip cat-dessert"   data-f="dessert"   onclick="doFilter('dessert',this)">🍬 DESSERTS</button>
+  <button class="fchip cat-latenight" data-f="latenight" onclick="doFilter('latenight',this)">🌙 LATE NIGHT</button>
+  <button class="fchip cat-shops"     data-f="shops"     onclick="doFilter('shops',this)">🛍 LOCAL SHOPS</button>
+</div>
+
+<!-- LAYOUT -->
+<div class="layout panel-collapsed" id="mapView" style="display:none;">
+  <!-- SHOP LIST -->
+  <div class="shop-panel collapsed" id="shopPanel">
+    <div class="panel-head">
+      <div class="panel-head-inner">
+        <h3>Coffee Shops</h3>
+        <span class="count-pill" id="shopCount">0 shops</span>
+      </div>
+      <button class="panel-toggle" id="panelToggle" onclick="togglePanel()">›</button>
+    </div>
+    <div class="shop-scroll" id="shopScroll"></div>
+  </div>
+
+  <!-- MAP + DETAIL -->
+  <div class="map-section">
+    <div class="map-wrap" id="mapWrap">
+      <div id="leaflet-map"></div>
+    </div>
+
+    <div class="stats-bar">
+      <div class="stat-box"><div class="stat-num" id="st-count">—</div><div class="stat-lbl">SHOPS SHOWN</div></div>
+      <div class="stat-box"><div class="stat-num" id="st-topbfast">—</div><div class="stat-lbl">TOP BREAKFAST</div></div>
+      <div class="stat-box"><div class="stat-num" id="st-topsweet">—</div><div class="stat-lbl">TOP DESSERTS</div></div>
+      <div class="stat-box"><div class="stat-num" id="st-topnight">—</div><div class="stat-lbl">TOP LATE NIGHT</div></div>
+    </div>
+
+    <div id="detailArea"><div class="detail-empty">← Select a coffee shop to see its full neighborhood scorecard</div></div>
+  </div>
+</div>
+
+<!-- GRID VIEW -->
+<div class="grid-view" id="gridView"></div>
+
+<div class="api-badge" id="apiBadge" style="display:none;">DATA: <span id="dataSource">DEMO</span></div>
+
+<script>
+// ── CLAYTON CENTER ────────────────────────────────────────────────────────────
+const CLAYTON = { lat: 38.6437, lng: -90.3362 };
+
+// ── CURATED FALLBACK DATA ─────────────────────────────────────────────────────
+const SHOPS = [
+  {
+    id: 1, name: "Kaldi's Coffee", address: "700 DeMun Ave, Clayton, MO 63105",
+    rating: 4.7, lat: 38.635, lng: -90.322, mapX: 430, mapY: 310,
+    scores: { breakfast: 4, dessert: 3, latenight: 2, shops: 4 },
+    desc: "The OG Clayton café, tucked in the historic DeMun neighborhood overlooking Concordia Park. Exceptional espresso, outstanding pastries, and a patio that makes you want to linger all morning. Vegetarian-friendly menu.",
+    nearby: { breakfast: "Half & Half (0.4mi) — legendary brioche French toast. Colleen's Cafe (0.6mi) — biscuits & gravy heaven.", dessert: "Clementine's Naughty & Nice Creamery (0.8mi) — boozy ice cream. Pint Size Bakery (1mi).", latenight: "Limited late-night options immediately nearby — DeMun Ave quiets down early.", shops: "Curious Books & Music (0.3mi). Several DeMun boutiques within a short walk." }
+  },
+  {
+    id: 2, name: "Ivy Café", address: "8020 Forsyth Blvd, Clayton, MO 63105",
+    rating: 4.8, lat: 38.644, lng: -90.337, mapX: 355, mapY: 240,
+    scores: { breakfast: 5, dessert: 3, latenight: 4, shops: 5 },
+    desc: "Woman-owned gem right in the heart of downtown Clayton. Locally sourced food, house-crafted coffee and cocktails. Yelp's top-rated coffee spot in the area — the breakfast tartines are legitimately life-changing.",
+    nearby: { breakfast: "Steps from Kingside Diner (0.1mi) & Winslow's Table (0.3mi). Best breakfast corridor in Clayton.", dessert: "Hot Box Cookies (0.4mi). Hank's Cheesecakes (0.6mi) — a St. Louis institution.", latenight: "Flight Club St. Louis (0.2mi) — social darts bar. Louie's Wine Dive (0.1mi) — great late menu.", shops: "Clayton's main shopping district — boutiques, galleries, and local shops all within 2 blocks." }
+  },
+  {
+    id: 3, name: "HiFi – Upshot Clayton", address: "26 N Meramec Ave, Clayton, MO 63105",
+    rating: 4.6, lat: 38.645, lng: -90.335, mapX: 368, mapY: 232,
+    scores: { breakfast: 5, dessert: 4, latenight: 5, shops: 5 },
+    desc: "Specialty coffee bar with a music-forward vibe right in Clayton's core. Rotating single origins, serious espresso program, and they do breakfast through late afternoon. Probably the most 'hip' coffee experience in Clayton.",
+    nearby: { breakfast: "Kingside Diner (0.1mi). Original Pancake House (0.2mi). Best breakfast access of any café on this list.", dessert: "Hot Box Cookies (0.3mi). Boardwalk Waffles & Ice Cream (0.5mi).", latenight: "Flight Club (0.1mi). Bar Louie (0.1mi). Multiple cocktail bars within a 3-minute walk.", shops: "Dead center in downtown Clayton — the absolute best for boutique shopping, galleries, and browsing." }
+  },
+  {
+    id: 4, name: "Café Breve", address: "8025 Bonhomme Ave, Clayton, MO 63105",
+    rating: 4.5, lat: 38.643, lng: -90.336, mapX: 360, mapY: 248,
+    scores: { breakfast: 4, dessert: 3, latenight: 3, shops: 4 },
+    desc: "A Seattle-born concept that's been a Clayton institution for 16+ years. Full breakfast and lunch menu alongside their specialty coffee. Weekday only (Mon–Fri, 6:30am–3:30pm) — plan accordingly!",
+    nearby: { breakfast: "Self-sufficient — great breakfast on their own menu. Colleen's Cafe (0.3mi) for a backup.", dessert: "Nothing Bundt Cakes (0.4mi). Sugar Momma's Treats (0.5mi).", latenight: "Clayton restaurant row is nearby, but this café closes early — best as a morning anchor.", shops: "Downtown Clayton shops within walking distance." }
+  },
+  {
+    id: 5, name: "City Coffee & Crêperie", address: "7734 Forsyth Blvd, Clayton, MO 63105",
+    rating: 4.6, lat: 38.644, lng: -90.340, mapX: 340, mapY: 242,
+    scores: { breakfast: 5, dessert: 4, latenight: 3, shops: 4 },
+    desc: "European-style coffeehouse serving breakfast, lunch, and brunch with a crêpe focus. The Shaw Park Crêpe is a crowd favorite. Beautiful outdoor patio. Daily 7am–2pm — perfect for starting your day right.",
+    nearby: { breakfast: "IS breakfast. Plus Winslow's Table (0.2mi) for a more upscale sit-down experience.", dessert: "Boardwalk Waffles & Ice Cream (0.3mi). The Cakery (0.5mi). Great dessert corridor here.", latenight: "Not the strongest late-night block, but Clayton's bar scene is within a 10-min walk.", shops: "Shaw Park is steps away. Boutique shopping on Forsyth Blvd nearby." }
+  },
+  {
+    id: 6, name: "Colleen's Cafe", address: "8025 Forsyth Blvd, Clayton, MO 63105",
+    rating: 4.5, lat: 38.644, lng: -90.338, mapX: 352, mapY: 238,
+    scores: { breakfast: 5, dessert: 3, latenight: 2, shops: 4 },
+    desc: "A beloved Clayton brunch staple with a full breakfast and lunch menu — the biscuits and gravy are legendary among locals. Wide coffee and tea selection with house-made baked goods. The vibe is warm, neighborly, and consistent.",
+    nearby: { breakfast: "You're already there — Colleen's IS the destination. Half & Half (0.3mi) as an equally strong alternate.", dessert: "Clementine's Creamery (0.7mi). Pint Size Bakery (0.9mi).", latenight: "This is a daytime/brunch spot. Head toward Meramec Ave for nightlife.", shops: "Downtown Clayton boutiques within comfortable walking distance." }
+  },
+  {
+    id: 7, name: "Germania Coffee Haus", address: "7736 Forsyth Blvd, Clayton, MO 63105",
+    rating: 4.4, lat: 38.644, lng: -90.341, mapX: 336, mapY: 244,
+    scores: { breakfast: 3, dessert: 4, latenight: 3, shops: 4 },
+    desc: "A cozy, European-influenced coffee house with a wonderful atmosphere and strong espresso. Great for afternoon study sessions or a quiet solo sit. Known for their matcha, flavored lattes, and unique croffles.",
+    nearby: { breakfast: "City Coffee & Crêperie is steps away. Not a breakfast destination itself, but close to several.", dessert: "Boardwalk Waffles & Ice Cream (0.2mi). Their own pastry case is worth a look.", latenight: "A few bars nearby on Forsyth. Quieter block than Meramec Ave.", shops: "Shaw Park area boutiques. Close to Clayton's main shopping strip." }
+  },
+  {
+    id: 8, name: "Black Lab Coffeehouse", address: "4108 Manchester Ave, St. Louis, MO 63110",
+    rating: 4.7, lat: 38.626, lng: -90.265, mapX: 600, mapY: 345,
+    scores: { breakfast: 4, dessert: 5, latenight: 4, shops: 5 },
+    desc: "Beloved independent coffeehouse in the Grove neighborhood (about 15 min from Clayton). Local institution with a dog-friendly ethos and a killer breakfast/brunch menu. The neighborhood around it is one of St. Louis's most interesting for wandering.",
+    nearby: { breakfast: "Winslow's Home (0.4mi) — farm-to-table icon. The Grove has excellent brunch density.", dessert: "Sugarfire Pie (0.6mi) — award-winning. Pint Size Bakery (0.5mi). Best dessert neighborhood on this list.", latenight: "The Grove is STL's LGBTQ+ entertainment district — bars, clubs, late-night food everywhere.", shops: "Manchester Ave local shops, vintage stores, and galleries. Excellent independent retail strip." }
+  }
+];
+
+// ── STATE ─────────────────────────────────────────────────────────────────────
+let ALL_SHOPS = [];
+let visible = [];
+let activeFilter = 'all';
+let searchQ = '';
+let selectedId = null;
+let currentSort = 'rating';
+let currentView = 'map';
+let leafletMap = null;
+let markerLayer = {};      // shop id → L.Marker
+let nearbyMarkers = [];    // secondary spot markers for selected shop
+
+// ── SPLASH / ENTRY ────────────────────────────────────────────────────────────
+function goDemo() {
+  ALL_SHOPS = SHOPS;
+  document.getElementById('dataSource').textContent = 'DEMO';
+  showApp();
+}
+
+async function goLive() {
+  const btn = document.getElementById('goBtn');
+  btn.disabled = true;
+  btn.textContent = '...';
+
+  showLoading();
+
+  try {
+    const { shops, source, ageHours } = await fetchPlacesLive();
+    if (!shops || shops.length === 0) throw new Error('No results');
+    ALL_SHOPS = shops;
+    const label = source === 'cache'
+      ? `LIVE · CACHED ${ageHours}h AGO`
+      : 'LIVE · PLACES API';
+    document.getElementById('dataSource').textContent = label;
+  } catch (e) {
+    console.warn('Backend fetch failed:', e.message);
+    ALL_SHOPS = SHOPS;
+    document.getElementById('dataSource').textContent = 'DEMO (backend unavailable)';
+  }
+
+  showApp();
+}
+
+function showLoading() {
+  const ol = document.getElementById('loadingOverlay');
+  ol.style.display = 'flex';
+  const msgs = [
+    'Searching for coffee shops near Clayton...',
+    'Fetching ratings and hours...',
+    'Mapping your options...',
+    'Almost ready...'
+  ];
+  let pct = 0, mi = 0;
+  const bar = document.getElementById('loadBar');
+  const msg = document.getElementById('loadMsg');
+  const iv = setInterval(() => {
+    pct = Math.min(pct + Math.random() * 22, 92);
+    bar.style.width = pct + '%';
+    if (mi < msgs.length - 1 && pct > (mi + 1) * 22) { mi++; msg.textContent = msgs[mi]; }
+  }, 400);
+  window._loadInterval = iv;
+}
+
+function hideLoading() {
+  clearInterval(window._loadInterval);
+  const ol = document.getElementById('loadingOverlay');
+  document.getElementById('loadBar').style.width = '100%';
+  setTimeout(() => { ol.classList.add('fade'); setTimeout(() => ol.style.display = 'none', 400); }, 300);
+}
+
+// ── BACKEND API ───────────────────────────────────────────────────────────────
+async function fetchPlacesLive() {
+  const res = await fetch('/api/places');
+  if (!res.ok) throw new Error('Backend returned ' + res.status);
+  return res.json(); // { source, ageHours, shops }
+}
+
+// ── MAP INIT ──────────────────────────────────────────────────────────────────
+function initMap() {
+  if (leafletMap) return; // already initialized
+
+  leafletMap = L.map('leaflet-map', {
+    center: [CLAYTON.lat, CLAYTON.lng],
+    zoom: 14,
+    zoomControl: true,
+  });
+
+  // Warm Voyager tiles — earthy tones that complement the site palette
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors © <a href="https://carto.com/attributions">CARTO</a>',
+    subdomains: 'abcd',
+    maxZoom: 19,
+  }).addTo(leafletMap);
+
+}
+
+const NEARBY_COLORS = {
+  breakfast: '#e8a020',
+  dessert:   '#d44a6e',
+  latenight: '#3a5068',
+  shops:     '#5a7a52',
+};
+
+function makeNearbyIcon(cat) {
+  const color = NEARBY_COLORS[cat] || '#888';
+  return L.divIcon({
+    className: '',
+    html: `<div style="
+      width:11px;height:11px;
+      background:${color};
+      border-radius:50%;
+      border:2px solid #fff;
+      box-shadow:0 1px 5px rgba(0,0,0,0.45);
+      cursor:pointer;
+    "></div>`,
+    iconSize: [11, 11],
+    iconAnchor: [5, 5],
+  });
+}
+
+function clearNearbyMarkers() {
+  nearbyMarkers.forEach(m => m.remove());
+  nearbyMarkers = [];
+}
+
+function renderNearbyMarkers(shop) {
+  clearNearbyMarkers();
+  if (!leafletMap || !shop) return;
+
+  ['breakfast', 'dessert', 'latenight', 'shops'].forEach(cat => {
+    const spots = shop.nearby[cat];
+    if (!Array.isArray(spots)) return;
+
+    spots.forEach(spot => {
+      if (!spot.lat || !spot.lng) return;
+      const marker = L.marker([spot.lat, spot.lng], {
+        icon: makeNearbyIcon(cat),
+        zIndexOffset: -50,
+      });
+      marker.bindTooltip(
+        `<span style="font-family:'Bebas Neue',sans-serif;font-size:14px;letter-spacing:.5px">${spot.name}</span>` +
+        `<br><span style="font-size:10px;opacity:.7">${catLabel(cat)}${spot.rating ? ' · ★' + spot.rating : ''}</span>`,
+        { direction: 'top', offset: [0, -6], className: 'nearby-tooltip' }
+      );
+      marker.on('click', () => {
+        window.open(
+          `https://www.google.com/maps/search/${encodeURIComponent(spot.name)}/@${spot.lat},${spot.lng},17z`,
+          '_blank', 'noopener'
+        );
+      });
+      marker.addTo(leafletMap);
+      nearbyMarkers.push(marker);
+    });
+  });
+}
+
+function makePinIcon(shop, isActive) {
+  const label = `★${shop.rating} ${shop.name.toUpperCase()}`;
+  return L.divIcon({
+    className: 'lpin',
+    html: `
+      <div class="pin-outer">
+        <div class="pin-tip">
+          <div class="pt-name">${shop.name}</div>
+          <div class="pt-scores">
+            <span class="pt-score breakfast">☀ BREAKFAST ${shop.scores.breakfast}/5</span>
+            <span class="pt-score dessert">🍬 DESSERTS ${shop.scores.dessert}/5</span>
+            <span class="pt-score latenight">🌙 LATE NIGHT ${shop.scores.latenight}/5</span>
+            <span class="pt-score shops">🛍 LOCAL SHOPS ${shop.scores.shops}/5</span>
+          </div>
+        </div>
+        <div class="pin-flag ${isActive ? 'active' : ''}">${label}</div>
+      </div>`,
+    iconSize: [0, 0],
+    iconAnchor: [0, 0],
+  });
+}
+
+// ── APP REVEAL ────────────────────────────────────────────────────────────────
+function showApp() {
+  hideLoading();
+  document.getElementById('splash').style.display = 'none';
+  document.getElementById('hero').classList.add('visible');
+  document.getElementById('filterStrip').style.display = 'flex';
+  document.getElementById('mapView').style.display = 'grid';
+  document.getElementById('apiBadge').style.display = 'block';
+  initMap();
+  visible = [...ALL_SHOPS];
+  applyFilters();
+}
+
+// ── RENDER ────────────────────────────────────────────────────────────────────
+function render() {
+  renderList();
+  renderPins();
+  renderStats();
+  if (currentView === 'grid') renderGrid();
+}
+
+function renderList() {
+  const el = document.getElementById('shopScroll');
+  document.getElementById('shopCount').textContent = visible.length + ' shops';
+  el.innerHTML = visible.map(s => `
+    <div class="shop-item ${s.id === selectedId ? 'active' : ''}" onclick="select(${s.id})">
+      <div class="si-header">
+        <div class="si-name">${s.name}</div>
+        <div class="si-rating">★ ${s.rating}</div>
+      </div>
+      <div class="si-address">${s.address}</div>
+      <div class="scorecard">
+        ${['breakfast','dessert','latenight','shops'].map(cat => `
+          <div class="sc-row">
+            <div class="sc-label">${catLabel(cat)}</div>
+            <div class="sc-track"><div class="sc-fill ${cat}" style="width:${s.scores[cat]*20}%"></div></div>
+            <div class="sc-num">${s.scores[cat]}</div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `).join('');
+}
+
+function renderPins() {
+  if (!leafletMap) return;
+
+  // Remove markers no longer in visible set
+  const visibleIds = new Set(visible.map(s => s.id));
+  Object.keys(markerLayer).forEach(id => {
+    if (!visibleIds.has(Number(id))) {
+      markerLayer[id].remove();
+      delete markerLayer[id];
+    }
+  });
+
+  // Add or update markers
+  visible.forEach(shop => {
+    const isActive = shop.id === selectedId;
+    if (markerLayer[shop.id]) {
+      // Update icon in case active state changed
+      markerLayer[shop.id].setIcon(makePinIcon(shop, isActive));
+    } else {
+      const marker = L.marker([shop.lat, shop.lng], {
+        icon: makePinIcon(shop, isActive),
+        zIndexOffset: isActive ? 100 : 0,
+      });
+      marker.on('click', () => select(shop.id));
+      marker.addTo(leafletMap);
+      markerLayer[shop.id] = marker;
+    }
+  });
+}
+
+function renderStats() {
+  if (!visible.length) return;
+  document.getElementById('st-count').textContent = visible.length;
+  const topB = visible.reduce((a,b) => b.scores.breakfast > a.scores.breakfast ? b : a, visible[0]);
+  const topD = visible.reduce((a,b) => b.scores.dessert   > a.scores.dessert   ? b : a, visible[0]);
+  const topN = visible.reduce((a,b) => b.scores.latenight > a.scores.latenight ? b : a, visible[0]);
+  document.getElementById('st-topbfast').textContent = topB.name.split("'")[0];
+  document.getElementById('st-topsweet').textContent = topD.name.split("'")[0];
+  document.getElementById('st-topnight').textContent = topN.name.split(' ').slice(0,2).join(' ');
+}
+
+function renderGrid() {
+  document.getElementById('gridView').innerHTML = visible.map(s => `
+    <div class="grid-card" onclick="select(${s.id});setView('map')">
+      <div class="gc-top">
+        <div class="gc-name">${s.name}</div>
+        <div class="gc-rating-row">
+          <span class="gc-rating">★ ${s.rating}</span>
+          <span class="gc-addr">${s.address}</span>
+        </div>
+      </div>
+      <div class="gc-body">
+        <div class="gc-desc">${s.desc}</div>
+        <div class="gc-scores">
+          ${['breakfast','dessert','latenight','shops'].map(cat => `
+            <div class="gcs-row">
+              <div class="gcs-label">${catLabel(cat)}</div>
+              <div class="gcs-track"><div class="gcs-fill ${cat}" style="width:${s.scores[cat]*20}%"></div></div>
+              <div class="gcs-num">${s.scores[cat]}</div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function renderNearbySpots(data, cat) {
+  const label = '<div class="bsc-nearby-label">NEARBY</div>';
+
+  // Array format from live API
+  if (Array.isArray(data)) {
+    if (data.length === 0) {
+      return label + '<div class="nearby-empty">No spots found nearby</div>';
+    }
+    return label + data.map(place => `
+      <div class="nearby-spot">
+        <span class="nearby-dot ${cat}"></span>
+        <span class="nearby-spot-name">${place.name}</span>
+        ${place.rating ? `<span class="nearby-spot-rating">★${place.rating}</span>` : ''}
+      </div>`).join('');
+  }
+
+  // Plain string fallback (demo data)
+  if (typeof data === 'string' && data) {
+    const lines = data.split(/\.\s+|(?<=\.)\s+/).filter(Boolean);
+    return label + lines.map(line => `
+      <div class="nearby-spot">
+        <span class="nearby-dot ${cat}"></span>
+        <span class="nearby-spot-name">${line.replace(/\.$/, '')}</span>
+      </div>`).join('');
+  }
+
+  return label + '<div class="nearby-empty">No spots found nearby</div>';
+}
+
+function renderDetail(s) {
+  const cats = ['breakfast','dessert','latenight','shops'];
+  const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.name + ' ' + s.address)}`;
+
+  const photos = Array.isArray(s.photoRefs) ? s.photoRefs : (s.photoRef ? [s.photoRef] : []);
+  const photoHtml = photos.length ? `
+    <div class="photo-grid photo-grid-${Math.min(photos.length, 4)} ">
+      ${photos.map(ref => `
+        <div class="photo-cell">
+          <img src="/api/photo?ref=${encodeURIComponent(ref)}"
+               alt="${s.name}"
+               onerror="this.closest('.photo-cell').style.display='none'">
+        </div>`).join('')}
+    </div>` : '';
+
+  const hoursHtml = s.hours && s.hours.length
+    ? `<div style="margin-bottom:16px;">
+        <div style="font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:2px;color:var(--muted);margin-bottom:6px;">HOURS</div>
+        <div style="font-size:11px;color:var(--ink);line-height:1.9;font-weight:300;">${s.hours.join('<br>')}</div>
+      </div>`
+    : '';
+
+  const phoneHtml = s.phone
+    ? `<a class="dlink" href="tel:${s.phone}">${s.phone}</a>`
+    : '';
+
+  const websiteHtml = s.website
+    ? `<a class="dlink" href="${s.website}" target="_blank" rel="noopener">Website</a>`
+    : '';
+
+  document.getElementById('detailArea').innerHTML = `
+    <div class="detail-wrap">
+      ${photoHtml}
+      <div class="detail-header">
+        <div>
+          <div class="detail-name">${s.name}</div>
+          <div class="detail-address">${s.address}${s.openNow !== null && s.openNow !== undefined ? ` · <span style="color:${s.openNow ? 'var(--sage)' : 'var(--rust)'}">${s.openNow ? 'Open Now' : 'Closed'}</span>` : ''}</div>
+        </div>
+        <div class="detail-rating">★ ${s.rating}${s.reviewCount ? `<span style="font-size:.4em;color:var(--muted);display:block;text-align:right">${s.reviewCount.toLocaleString()} reviews</span>` : ''}</div>
+      </div>
+      <div class="detail-desc">${s.desc}</div>
+      ${hoursHtml}
+      <div class="big-scorecard">
+        ${cats.map(cat => `
+          <div class="bsc-cell ${cat}">
+            <div class="bsc-cat">${catIcon(cat)} ${catLabel(cat).toUpperCase()}</div>
+            <div class="bsc-score">${s.scores[cat]}<span style="font-size:.4em;color:var(--muted)">/5</span></div>
+            <div class="bsc-dots">
+              ${[1,2,3,4,5].map(i => `<div class="bsc-dot ${i <= s.scores[cat] ? 'filled ' + cat : ''}"></div>`).join('')}
+            </div>
+            <div class="bsc-nearby">${renderNearbySpots(s.nearby[cat], cat)}</div>
+          </div>
+        `).join('')}
+      </div>
+      <div class="detail-links">
+        <a class="dlink primary" href="${mapsUrl}" target="_blank" rel="noopener">🗺 Open in Maps</a>
+        ${phoneHtml}
+        ${websiteHtml}
+        <a class="dlink" href="https://www.yelp.com/search?terms=${encodeURIComponent(s.name)}&location=Clayton+MO" target="_blank" rel="noopener">Yelp</a>
+        ${s.placeId ? `<a class="dlink" href="https://www.google.com/maps/place/?q=place_id:${s.placeId}" target="_blank" rel="noopener">Google Reviews</a>` : ''}
+      </div>
+    </div>
+  `;
+}
+
+function catLabel(c) {
+  return { breakfast:'BREAKFAST', dessert:'DESSERTS', latenight:'LATE NIGHT', shops:'LOCAL SHOPS' }[c];
+}
+function catIcon(c) {
+  return { breakfast:'☀', dessert:'🍬', latenight:'🌙', shops:'🛍' }[c];
+}
+
+// ── INTERACTIONS ──────────────────────────────────────────────────────────────
+function select(id) {
+  const prevId = selectedId;
+  selectedId = id;
+  const s = ALL_SHOPS.find(x => x.id === id);
+
+  renderDetail(s);
+  renderList();
+
+  // Update only the two affected pins (much cheaper than full re-render)
+  if (prevId !== null && markerLayer[prevId]) {
+    const prev = ALL_SHOPS.find(x => x.id === prevId);
+    if (prev) markerLayer[prevId].setIcon(makePinIcon(prev, false));
+  }
+  if (markerLayer[id]) {
+    markerLayer[id].setIcon(makePinIcon(s, true));
+    markerLayer[id].setZIndexOffset(100);
+  }
+
+  if (leafletMap) leafletMap.flyTo([s.lat, s.lng], 15, { duration: 0.6 });
+  renderNearbyMarkers(s);
+
+  const items = document.querySelectorAll('.shop-item');
+  const idx = visible.findIndex(x => x.id === id);
+  if (idx >= 0 && items[idx]) items[idx].scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function doFilter(f, el) {
+  activeFilter = f;
+  document.querySelectorAll('.fchip').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  applyFilters();
+}
+
+function doSearch(q) {
+  searchQ = q.toLowerCase();
+  applyFilters();
+}
+
+function doSort(s) {
+  currentSort = s;
+  applyFilters();
+}
+
+function applyFilters() {
+  visible = ALL_SHOPS.filter(s => {
+    if (searchQ && !s.name.toLowerCase().includes(searchQ) && !s.address.toLowerCase().includes(searchQ)) return false;
+    if (activeFilter !== 'all' && s.scores[activeFilter] < 3) return false;
+    return true;
+  });
+  visible.sort((a, b) => {
+    if (currentSort === 'rating') return b.rating - a.rating;
+    return b.scores[currentSort] - a.scores[currentSort];
+  });
+  render();
+}
+
+function togglePanel() {
+  const panel = document.getElementById('shopPanel');
+  const layout = document.getElementById('mapView');
+  const isCollapsed = panel.classList.toggle('collapsed');
+  layout.classList.toggle('panel-collapsed', isCollapsed);
+  document.getElementById('panelToggle').textContent = isCollapsed ? '›' : '‹';
+  if (leafletMap) setTimeout(() => leafletMap.invalidateSize(), 260);
+}
+
+function setView(v) {
+  currentView = v;
+  document.getElementById('mapView').style.display  = v === 'map' ? 'grid' : 'none';
+  document.getElementById('gridView').classList.toggle('active', v === 'grid');
+  document.getElementById('mapViewBtn').classList.toggle('active', v === 'map');
+  document.getElementById('gridViewBtn').classList.toggle('active', v === 'grid');
+  if (v === 'grid') renderGrid();
+  // Leaflet needs a nudge after the container is un-hidden
+  if (v === 'map' && leafletMap) setTimeout(() => leafletMap.invalidateSize(), 50);
+}
+</script>
+</body>
+</html>
